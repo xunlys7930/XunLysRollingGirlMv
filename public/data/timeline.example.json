@@ -1,0 +1,76 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "referenceFps": 60,
+    "durationSec": 10
+  },
+  "acts": [
+    {
+      "id": "outro-preview",
+      "startSec": 0,
+      "endSec": 10,
+      "state": "lineart-to-color"
+    }
+  ],
+  "beats": [
+    {
+      "timeSec": 0,
+      "bar": 1,
+      "beat": 1
+    },
+    {
+      "timeSec": 0.5,
+      "bar": 1,
+      "beat": 2
+    },
+    {
+      "timeSec": 1,
+      "bar": 1,
+      "beat": 3
+    },
+    {
+      "timeSec": 1.5,
+      "bar": 1,
+      "beat": 4
+    },
+    {
+      "timeSec": 2,
+      "bar": 2,
+      "beat": 1
+    }
+  ],
+  "accents": [
+    {
+      "timeSec": 2,
+      "type": "ripple",
+      "strength": 0.35
+    }
+  ],
+  "lyrics": [
+    {
+      "startSec": 7.5,
+      "endSec": 9.2,
+      "jp": "",
+      "zh": "示例字幕（非原词）",
+      "layout": "bottom"
+    }
+  ],
+  "events": [
+    {
+      "id": "settle",
+      "type": "characterStop",
+      "timeSec": 3.8
+    },
+    {
+      "id": "reach",
+      "type": "handEnter",
+      "timeSec": 4.6
+    },
+    {
+      "id": "reveal",
+      "type": "colorBloom",
+      "timeSec": 5.9,
+      "durationSec": 1.5
+    }
+  ]
+}
