@@ -127,28 +127,40 @@ test('integrateWindTravel 跨阶段提速连续单调递增且无跳变', () => 
   assert.ok(after - before < 0.01);
 });
 
-test('computeCharBounceTransforms 仅在读到对应非标点字时产生轻跳且 soft 减半', () => {
+test('resolveLyricRenderItems 同一句跨镜锁定入场位置，绝不在阅读或退场时跳位', () => {
+  const crossCut: TimelineLyric[] = [
+    { startSec: 89.73, endSec: 93.61, jp: 'まだですよ', zh: '还不行哦' },
+  ];
+  const resolver = (s: number) => (s < 92.0 ? 'top-left' : 'top-right');
+  const beforeCut = resolveLyricRenderItems(crossCut, 91.5, resolver, 'breeze', 16);
+  const afterCut = resolveLyricRenderItems(crossCut, 92.5, resolver, 'breeze', 16);
+  const exiting = resolveLyricRenderItems(crossCut, 93.75, resolver, 'breeze', 16);
+  assert.equal(beforeCut[0].layout, 'top-left');
+  assert.equal(afterCut[0].layout, 'top-left');
+  assert.equal(exiting[0].layout, 'top-left');
+});
+
+test('computeCharBounceTransforms 缺打点时全静止不均分，仅显式听校打点才轻跳', () => {
   const text = '你好，世界！';
-  // start=10.0, end=12.0 -> dur = 2.0 * 0.86 = 1.72, 4个非标点字各间隔 0.43s: 10.0, 10.43, 10.86, 11.29
-  const res = computeCharBounceTransforms(text, 10.0, 12.0, 10.52);
-  assert.equal(res.length, 6);
-  assert.equal(res[1].active, true); // '好' 在 10.43 + 0.09s 处于跳动窗口
-  assert.ok(res[1].translateY < 0, '激活字应向上轻跳');
-  assert.ok(res[1].scale > 1, '激活字应轻微放大');
-  assert.equal(res[2].active, false); // '，' 标点不跳动
-  assert.equal(res[2].translateY, 0);
+  // 未提供 charTimesSec 时全部静止
+  const staticRes = computeCharBounceTransforms(text, 10.0, 12.0, 10.52);
+  assert.equal(staticRes.length, 6);
+  assert.ok(staticRes.every((c) => !c.active && c.translateY === 0 && c.scale === 1));
 
-  // 软跳模式幅度减半
-  const softRes = computeCharBounceTransforms(text, 10.0, 12.0, 10.52, { soft: true });
-  assert.ok(Math.abs(softRes[1].translateY) < Math.abs(res[1].translateY));
-
-  // 自定义逐字时刻覆盖
+  // 仅当显式传入听校后的逐字时刻时才在对应字激活轻跳
   const custom = computeCharBounceTransforms('风起', 10.0, 12.0, 11.55, {
     charTimesSec: [10.2, 11.5],
   });
   assert.equal(custom[0].active, false);
   assert.equal(custom[1].active, true);
   assert.ok(custom[1].translateY < 0);
+
+  // 软跳模式幅度减半
+  const softCustom = computeCharBounceTransforms('风起', 10.0, 12.0, 11.55, {
+    charTimesSec: [10.2, 11.5],
+    soft: true,
+  });
+  assert.ok(Math.abs(softCustom[1].translateY) < Math.abs(custom[1].translateY));
 });
 
 test('resolveSlopeStage 五阶段平滑递进且各层权重随音乐情绪递增后收敛', () => {

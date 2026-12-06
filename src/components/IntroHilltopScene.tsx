@@ -161,7 +161,7 @@ export const IntroHilltopScene: React.FC<IntroHilltopSceneProps> = ({
         </svg>
       )}
 
-      {/* 第一句歌词进入后淡入的远方 16° 虚线斜坡预告线 */}
+      {/* 第一句歌词进入后飘落的碎石与草籽微粒（替代静态辅助虚线，配合倾倒运镜蓄力） */}
       {showHorizonHint && horizonHintOpacity > 0.01 && (
         <svg
           width="1920"
@@ -172,29 +172,30 @@ export const IntroHilltopScene: React.FC<IntroHilltopSceneProps> = ({
             inset: 0,
             width: 1920,
             height: 1080,
-            opacity: horizonHintOpacity * 0.42,
+            opacity: horizonHintOpacity * 0.65,
             pointerEvents: 'none',
           }}
         >
-          <line
-            x1="820"
-            y1="185"
-            x2="1960"
-            y2="512"
-            stroke={PALETTE.charcoal}
-            strokeWidth="2"
-            strokeDasharray="16 12"
-          />
-          <line
-            x1="980"
-            y1="268"
-            x2="1960"
-            y2="549"
-            stroke={PALETTE.charcoal}
-            strokeWidth="1.2"
-            strokeDasharray="8 16"
-            opacity="0.6"
-          />
+          {Array.from({ length: 14 }, (_, i) => {
+            const speed = 260 + (i % 5) * 90;
+            const tCycle = (sec * (speed / 1100) + i * 0.13) % 1;
+            const px = 440 + tCycle * 1480 + (i % 3) * 45;
+            const py = 540 + (i % 4) * 95 + tCycle * 425;
+            const r = 2 + (i % 3) * 1.4;
+            const rot = (sec * 180 + i * 47) % 360;
+            return (
+              <g
+                key={`debris-${i}`}
+                transform={`translate(${px.toFixed(1)}, ${py.toFixed(1)}) rotate(${rot.toFixed(1)})`}
+                opacity={0.35 + (i % 3) * 0.18}
+              >
+                <polygon
+                  points={`0,${-r} ${r * 0.9},${r * 0.6} ${-r * 0.8},${r * 0.4}`}
+                  fill={PALETTE.charcoal}
+                />
+              </g>
+            );
+          })}
         </svg>
       )}
 

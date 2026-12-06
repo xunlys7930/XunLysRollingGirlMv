@@ -55,12 +55,18 @@ export const InfiniteSlope: React.FC<InfiniteSlopeProps> = ({
   const nearOffset = progressPx % DASH_PERIOD;
   const fgOffset = (progressPx * 1.9) % FG_PERIOD;
 
-  // 1. 高速动态线
-  const speedLines = Array.from({ length: 7 }, (_, i) => {
-    const xOffset = ((i * 340 - (progressPx * 1.35) % 2380) + 2380) % 2380 - 200;
-    const y = 260 + i * 95;
-    const len = 180 + (i % 3) * 110;
-    return { xOffset, y, len, opacity: (0.11 + (i % 3) * 0.05) * intensity };
+  // 1. 高速动态线（11 条，高潮期自动拉长提亮）
+  const speedBoost = intensity > 0.9 ? 1.28 : 1.0;
+  const speedLines = Array.from({ length: 11 }, (_, i) => {
+    const xOffset = ((i * 265 - (progressPx * 1.4) % 2600) + 2600) % 2600 - 240;
+    const y = 190 + i * 68;
+    const len = (170 + (i % 4) * 95) * speedBoost;
+    return {
+      xOffset,
+      y,
+      len,
+      opacity: Math.min(0.42, (0.1 + (i % 3) * 0.055) * intensity * speedBoost),
+    };
   });
 
   // 2. 旋转星轨角度与频谱柱
@@ -71,18 +77,18 @@ export const InfiniteSlope: React.FC<InfiniteSlopeProps> = ({
       ? generateSlopeSpectrumBars(progressPx, beatPulse, 36)
       : [];
 
-  // 3. 漂浮几何菱形与星芒碎片（12 个）
+  // 3. 漂浮几何菱形与星芒碎片 / 纸屑（18 枚）
   const shards =
     stageWeights.shardsOpacity > 0.01
-      ? Array.from({ length: 12 }, (_, i) => {
+      ? Array.from({ length: 18 }, (_, i) => {
           const sx =
-            ((i * 235 - (progressPx * (0.75 + (i % 3) * 0.18)) % 2500) + 2500) %
-              2500 -
+            ((i * 195 - (progressPx * (0.78 + (i % 4) * 0.16)) % 2600) + 2600) %
+              2600 -
             220;
-          const sy = 150 + ((i * 113) % 440) + Math.sin(progressPx * 0.012 + i) * 18;
-          const size = 7 + (i % 4) * 3.5;
+          const sy = 120 + ((i * 97) % 480) + Math.sin(progressPx * 0.012 + i) * 20;
+          const size = 6 + (i % 4) * 3.2;
           const rot = (progressPx * (0.08 + (i % 3) * 0.04) + i * 31) % 360;
-          const isTeal = i % 4 === 0;
+          const isTeal = i % 5 === 0;
           return { sx, sy, size, rot, isTeal, isStar: i % 3 === 0, idx: i };
         })
       : [];
@@ -281,17 +287,17 @@ export const InfiniteSlope: React.FC<InfiniteSlopeProps> = ({
           ))}
         </g>
 
-        {/* 图层 4：中景电线杆、双股悬链线与漂浮几何碎片（0.28x 视差） */}
+        {/* 图层 4：中景电线杆、双股悬链线与漂浮几何碎片（0.28x 视差；白底模式下抬高远景地平线避开角色穿插） */}
         <g transform={`rotate(${slopeAngleDeg} 960 540)`}>
           <line
             x1={-400}
-            y1={560}
+            y1={isSolid ? 560 : 450}
             x2={2400}
-            y2={560}
+            y2={isSolid ? 560 : 450}
             stroke={PALETTE.charcoal}
-            strokeWidth={2}
+            strokeWidth={isSolid ? 2 : 1.5}
             strokeDasharray={isSolid ? 'none' : '16 14'}
-            opacity={isSolid ? 0.34 : 0.24}
+            opacity={isSolid ? 0.34 : 0.14}
           />
 
           {[-1, 0, 1, 2, 3].map((idx) => {
@@ -393,16 +399,45 @@ export const InfiniteSlope: React.FC<InfiniteSlopeProps> = ({
           ))}
         </g>
 
-        {/* 图层 5：主斜坡 + 沿坡声波频谱 + 标尺刻度 */}
+        {/* 图层 5：主斜坡 + 铅笔排线肌理 + 沿坡声波频谱 + 标尺刻度 */}
         <g transform={`rotate(${slopeAngleDeg} 960 540)`}>
           {isSolid ? (
-            <rect
-              x={-500}
-              y={660}
-              width={3200}
-              height={900}
-              fill={PALETTE.ink}
-            />
+            <>
+              <rect
+                x={-500}
+                y={660}
+                width={3200}
+                height={900}
+                fill={PALETTE.ink}
+              />
+              {/* 打破黑坡死黑平块的斜向铅笔排线肌理 */}
+              {Array.from({ length: 14 }, (_, hi) => {
+                const hx = ((hi * 240 - nearOffset * 0.9) % 3000 + 3000) % 3000 - 300;
+                return (
+                  <g key={`hatch-${hi}`} opacity={0.16}>
+                    <line
+                      x1={hx}
+                      y1={690}
+                      x2={hx - 140}
+                      y2={940}
+                      stroke={PALETTE.paper}
+                      strokeWidth={1.6}
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1={hx + 75}
+                      y1={730}
+                      x2={hx - 40}
+                      y2={910}
+                      stroke={PALETTE.paper}
+                      strokeWidth={1.1}
+                      strokeLinecap="round"
+                      opacity={0.7}
+                    />
+                  </g>
+                );
+              })}
+            </>
           ) : null}
 
           {/* 沿斜坡面传导的极简声波频谱短柱 */}
@@ -479,23 +514,35 @@ export const InfiniteSlope: React.FC<InfiniteSlopeProps> = ({
           })}
         </g>
 
-        {/* 图层 6：超近景高速掠过剪影细柱（1.9x 视差，极淡不抢镜） */}
-        {stageWeights.foregroundOpacity > 0.01 && (
+        {/* 图层 6：超近景高速掠过电线杆/护栏剪影（1.9x 视差，黑坡段亦保持轻度掠过增加速度感） */}
+        {(isSolid || stageWeights.foregroundOpacity > 0.01) && (
           <g
             transform={`rotate(${slopeAngleDeg} 960 540)`}
-            opacity={stageWeights.foregroundOpacity * 0.14}
+            opacity={
+              isSolid
+                ? Math.max(0.11, stageWeights.foregroundOpacity * 0.16)
+                : stageWeights.foregroundOpacity * 0.14
+            }
           >
             {[0, 1, 2].map((idx) => {
               const fx = idx * FG_PERIOD - fgOffset + 400;
               return (
-                <rect
-                  key={`fg-${idx}`}
-                  x={fx}
-                  y={-180}
-                  width={18}
-                  height={1380}
-                  fill={PALETTE.ink}
-                />
+                <g key={`fg-${idx}`}>
+                  <rect
+                    x={fx}
+                    y={-180}
+                    width={16}
+                    height={1380}
+                    fill={PALETTE.ink}
+                  />
+                  <rect
+                    x={fx - 64}
+                    y={120}
+                    width={144}
+                    height={9}
+                    fill={PALETTE.ink}
+                  />
+                </g>
               );
             })}
           </g>

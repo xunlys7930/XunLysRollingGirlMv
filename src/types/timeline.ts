@@ -38,6 +38,7 @@ export interface TimelineLyric {
   jp: string;
   zh: string;
   layout?: string;
+  exitStyle?: 'breeze' | 'roll-slope' | 'fade-stop';
   jpCharTimesSec?: number[];
   zhCharTimesSec?: number[];
 }

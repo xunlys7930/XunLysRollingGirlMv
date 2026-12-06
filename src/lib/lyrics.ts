@@ -33,13 +33,25 @@ const NON_BOUNCE_CHAR_RE = /^[\s，。、！？：；「」『』（）(),.!?:;�
 
 export function computeCharBounceTransforms(
   text: string,
-  startSec: number,
-  endSec: number,
+  _startSec: number,
+  _endSec: number,
   sec: number,
   options?: { charTimesSec?: number[]; soft?: boolean },
 ): CharBounceTransform[] {
   const chars = Array.from(text);
   if (chars.length === 0) return [];
+
+  const customTimes = options?.charTimesSec;
+  // 缺打点时严格保持静态显示，绝不回退到按句长等间距均分
+  if (!customTimes || customTimes.length === 0) {
+    return chars.map((ch) => ({
+      char: ch,
+      translateY: 0,
+      scale: 1,
+      rotateDeg: 0,
+      active: false,
+    }));
+  }
 
   const jumpIndices: number[] = [];
   for (let i = 0; i < chars.length; i++) {
@@ -48,8 +60,6 @@ export function computeCharBounceTransforms(
     }
   }
 
-  const dur = Math.max(0.15, (endSec - startSec) * 0.86);
-  const customTimes = options?.charTimesSec;
   const soft = Boolean(options?.soft);
   const bounceWindowSec = 0.26;
 
@@ -59,12 +69,8 @@ export function computeCharBounceTransforms(
   for (let j = 0; j < jumpIndices.length; j++) {
     const idx = jumpIndices[j];
     jumpOrderMap.set(idx, j);
-    if (customTimes && j < customTimes.length) {
+    if (j < customTimes.length && Number.isFinite(customTimes[j])) {
       charStartMap.set(idx, customTimes[j]);
-    } else if (jumpIndices.length === 1) {
-      charStartMap.set(idx, startSec);
-    } else {
-      charStartMap.set(idx, startSec + (j / jumpIndices.length) * dur);
     }
   }
 
@@ -117,11 +123,40 @@ export function normalizeLyricLayout(
   return fallback;
 }
 
+export type LayoutResolver =
+  | LyricLayoutKey
+  | ((lyricStartSec: number) => LyricLayoutKey);
+
+export type ExitStyleResolver =
+  | LyricExitStyle
+  | ((lyricStartSec: number) => LyricExitStyle);
+
+function resolveItemLayout(
+  lyric: TimelineLyric,
+  defaultLayout: LayoutResolver,
+): LyricLayoutKey {
+  const fallback =
+    typeof defaultLayout === 'function'
+      ? defaultLayout(lyric.startSec)
+      : defaultLayout;
+  return normalizeLyricLayout(lyric.layout, fallback);
+}
+
+function resolveItemExitStyle(
+  lyric: TimelineLyric,
+  defaultExitStyle: ExitStyleResolver,
+): LyricExitStyle {
+  if (lyric.exitStyle) return lyric.exitStyle;
+  return typeof defaultExitStyle === 'function'
+    ? defaultExitStyle(lyric.startSec)
+    : defaultExitStyle;
+}
+
 export function resolveLyricRenderItems(
   lyrics: TimelineLyric[],
   sec: number,
-  defaultLayout: LyricLayoutKey,
-  exitStyle: LyricExitStyle,
+  defaultLayout: LayoutResolver,
+  exitStyle: ExitStyleResolver,
   slopeAngleDeg = 16,
 ): ResolvedLyricItem[] {
   const nonEmpty = lyrics.filter((l) => Boolean(l.jp || l.zh));
@@ -157,10 +192,12 @@ export function resolveLyricRenderItems(
     const age = sec - prev.endSec;
 
     if (!next || sec < next.startSec) {
-      const layout = normalizeLyricLayout(prev.layout, defaultLayout);
+      // 同一条字幕从出现到退场始终锁定自身的锚点与退场方式，绝不因跨镜而跳位
+      const layout = resolveItemLayout(prev, defaultLayout);
+      const itemExitStyle = resolveItemExitStyle(prev, exitStyle);
       const key = `lyric-${prev.startSec}-${prev.endSec}`;
 
-      if (exitStyle === 'fade-stop') {
+      if (itemExitStyle === 'fade-stop') {
         const exitDur = next ? Math.min(0.65, gap * 0.9) : 0.75;
         if (exitDur > 0.04 && age < exitDur) {
           const t = clamp01(age / exitDur);
@@ -175,7 +212,7 @@ export function resolveLyricRenderItems(
             rotateDeg: 0,
           });
         }
-      } else if (exitStyle === 'breeze') {
+      } else if (itemExitStyle === 'breeze') {
         if (gap < 0.14) {
           const exitDur = Math.min(0.12, gap * 0.85);
           if (exitDur > 0.02 && age < exitDur) {
@@ -209,9 +246,9 @@ export function resolveLyricRenderItems(
           }
         }
       } else {
-        // roll-slope: 读完才沿 16° 斜坡滚走；密集唱段自动降级淡出或直切
-        if (gap > 0.06 && gap < 0.22) {
-          const exitDur = gap * 0.85;
+        // roll-slope: 句间空余 >= 0.25s 才沿 16° 斜坡掀起后加速滚走；不足则降级短淡出或直接切句
+        if (gap >= 0.08 && gap < 0.25) {
+          const exitDur = Math.min(0.16, gap * 0.8);
           if (age < exitDur) {
             const t = clamp01(age / exitDur);
             items.push({
@@ -225,23 +262,23 @@ export function resolveLyricRenderItems(
               rotateDeg: 0,
             });
           }
-        } else if (gap >= 0.22) {
-          const exitDur = Math.min(0.42, gap * 0.9);
+        } else if (gap >= 0.25) {
+          const exitDur = Math.min(0.38, gap * 0.88);
           if (age < exitDur) {
             const t = clamp01(age / exitDur);
-            const ease = t * t;
+            const ease = Math.pow(t, 2.2);
             const rad = (slopeAngleDeg * Math.PI) / 180;
-            const dist = ease * 360;
-            const liftY = -Math.sin(t * Math.PI) * 22;
+            const dist = ease * 380;
+            const liftY = -Math.sin(Math.min(1, t * 1.45) * Math.PI) * 24;
             items.push({
               key,
               lyric: prev,
               layout,
               phase: 'exiting',
-              opacity: 1 - Math.pow(t, 1.5),
+              opacity: 1 - Math.pow(t, 1.75),
               translateX: dist * Math.cos(rad),
               translateY: dist * Math.sin(rad) + liftY,
-              rotateDeg: ease * (slopeAngleDeg + 22),
+              rotateDeg: ease * (slopeAngleDeg + 24),
             });
           }
         }
@@ -258,7 +295,7 @@ export function resolveLyricRenderItems(
     items.push({
       key: `lyric-${cur.startSec}-${cur.endSec}`,
       lyric: cur,
-      layout: normalizeLyricLayout(cur.layout, defaultLayout),
+      layout: resolveItemLayout(cur, defaultLayout),
       phase: opacity < 1 ? 'entering' : 'reading',
       opacity,
       translateX: 0,

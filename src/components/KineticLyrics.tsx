@@ -3,7 +3,8 @@ import { useHandwritingFonts } from '../lib/fonts';
 import {
   computeCharBounceTransforms,
   resolveLyricRenderItems,
-  type LyricExitStyle,
+  type ExitStyleResolver,
+  type LayoutResolver,
   type LyricLayoutKey,
 } from '../lib/lyrics';
 import { PALETTE } from '../theme/palette';
@@ -14,8 +15,8 @@ export type HandwritingPreset = 'yozai' | 'kuaile' | 'wenkai' | 'brush';
 export interface KineticLyricsProps {
   lyrics: TimelineLyric[];
   sec: number;
-  sceneLayout?: LyricLayoutKey;
-  exitStyle?: LyricExitStyle;
+  sceneLayout?: LayoutResolver;
+  exitStyle?: ExitStyleResolver;
   slopeAngleDeg?: number;
   handwritingPreset?: HandwritingPreset;
   accentColor?: string;
@@ -48,15 +49,15 @@ const LAYOUT_STYLES: Record<LyricLayoutKey, React.CSSProperties> = {
     textAlign: 'center',
   },
   'bottom-right': {
-    left: 720,
-    right: 100,
-    bottom: 86,
+    left: 860,
+    right: 88,
+    bottom: 132,
     textAlign: 'right',
   },
   'top-left': {
-    left: 100,
-    right: 720,
-    top: 125,
+    left: 96,
+    right: 860,
+    top: 105,
     textAlign: 'left',
   },
 };
@@ -89,10 +90,13 @@ export const KineticLyrics: React.FC<KineticLyricsProps> = ({
   }
 
   const mainColor = inverted ? PALETTE.paper : '#1C1A18';
-  const subColor = inverted ? '#D8D4CC' : accentColor;
+  const subColor = inverted ? '#D8D4CC' : '#2C2925';
+  const strokeColor = inverted
+    ? 'rgba(20, 20, 20, 0.92)'
+    : 'rgba(246, 243, 238, 0.96)';
   const halo = inverted
-    ? '0 0 8px rgba(20,20,20,0.95), 0 2px 12px rgba(20,20,20,0.9)'
-    : '0 0 8px rgba(242,239,233,0.98), 0 2px 12px rgba(242,239,233,0.95)';
+    ? '0 0 6px rgba(20,20,20,0.9), 0 2px 10px rgba(20,20,20,0.85)'
+    : '0 0 6px rgba(246,243,238,0.95), 0 2px 10px rgba(246,243,238,0.9)';
   const jpFontFamily =
     "'RollingJpHand', 'Yozai', 'LXGW WenKai', 'Yu Mincho', 'Meiryo', serif";
 
@@ -121,10 +125,23 @@ export const KineticLyrics: React.FC<KineticLyricsProps> = ({
           item.translateY !== 0 ||
           item.rotateDeg !== 0;
 
-        const shouldBounce =
+        const isReadingOrEntering =
           item.phase === 'entering' || item.phase === 'reading';
-        const softBounce = exitStyle === 'fade-stop';
-        const jpTransforms = item.lyric.jp
+        const resolvedExit =
+          item.lyric.exitStyle ??
+          (typeof exitStyle === 'function'
+            ? exitStyle(item.lyric.startSec)
+            : exitStyle);
+        const softBounce = resolvedExit === 'fade-stop';
+
+        const hasJpTimes =
+          isReadingOrEntering &&
+          Boolean(item.lyric.jpCharTimesSec && item.lyric.jpCharTimesSec.length > 0);
+        const hasZhTimes =
+          isReadingOrEntering &&
+          Boolean(item.lyric.zhCharTimesSec && item.lyric.zhCharTimesSec.length > 0);
+
+        const jpTransforms = hasJpTimes && item.lyric.jp
           ? computeCharBounceTransforms(
               item.lyric.jp,
               item.lyric.startSec,
@@ -136,7 +153,7 @@ export const KineticLyrics: React.FC<KineticLyricsProps> = ({
               },
             )
           : [];
-        const zhTransforms = item.lyric.zh
+        const zhTransforms = hasZhTimes && item.lyric.zh
           ? computeCharBounceTransforms(
               item.lyric.zh,
               item.lyric.startSec,
@@ -172,10 +189,12 @@ export const KineticLyrics: React.FC<KineticLyricsProps> = ({
                   color: subColor,
                   letterSpacing: '0.05em',
                   marginBottom: 8,
+                  WebkitTextStroke: `3.4px ${strokeColor}`,
+                  paintOrder: 'stroke fill',
                   textShadow: halo,
                 }}
               >
-                {shouldBounce
+                {hasJpTimes
                   ? jpTransforms.map((ct, idx) => {
                       const displayChar = ct.char === ' ' ? '\u00A0' : ct.char;
                       if (!ct.active) {
@@ -205,10 +224,12 @@ export const KineticLyrics: React.FC<KineticLyricsProps> = ({
                   fontWeight: 400,
                   color: mainColor,
                   letterSpacing: zhLetterSpacing,
+                  WebkitTextStroke: `4px ${strokeColor}`,
+                  paintOrder: 'stroke fill',
                   textShadow: halo,
                 }}
               >
-                {shouldBounce
+                {hasZhTimes
                   ? zhTransforms.map((ct, idx) => {
                       const displayChar = ct.char === ' ' ? '\u00A0' : ct.char;
                       if (!ct.active) {

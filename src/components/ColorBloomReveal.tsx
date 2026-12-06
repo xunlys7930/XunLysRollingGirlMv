@@ -158,8 +158,8 @@ export const ColorBloomReveal: React.FC<ColorBloomRevealProps> = ({
   lineartBlendMode = 'multiply',
   lineartOpacity = 1,
   seed = 19,
-  maskSoftness = 24,
-  displacementScale = 52,
+  maskSoftness = 28,
+  displacementScale = 72,
 }) => {
   const rawId = useId();
   const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
@@ -522,7 +522,7 @@ export const ColorBloomReveal: React.FC<ColorBloomRevealProps> = ({
             >
               <feTurbulence
                 type="fractalNoise"
-                baseFrequency="0.012"
+                baseFrequency="0.014"
                 numOctaves={3}
                 seed={seed}
                 result="paperNoise"
@@ -551,32 +551,41 @@ export const ColorBloomReveal: React.FC<ColorBloomRevealProps> = ({
               height={HEIGHT}
             >
               <rect width={WIDTH} height={HEIGHT} fill="#000000" />
-              {p > 0 && (
+              {p >= 0.98 ? (
+                <rect width={WIDTH} height={HEIGHT} fill="#FFFFFF" />
+              ) : p > 0 ? (
                 <g filter={`url(#${filterId})`} fill="#FFFFFF">
                   <circle cx={cx} cy={cy} r={baseRadius} />
                   <ellipse
-                    cx={cx - lobeOffset * 0.9}
-                    cy={cy - lobeOffset * 0.4}
-                    rx={baseRadius * 0.96}
+                    cx={cx - lobeOffset * 0.95}
+                    cy={cy - lobeOffset * 0.38}
+                    rx={baseRadius * 0.98}
                     ry={baseRadius * 0.84}
                     transform={`rotate(-14 ${cx} ${cy})`}
                   />
                   <ellipse
-                    cx={cx + lobeOffset * 0.85}
+                    cx={cx + lobeOffset * 0.88}
                     cy={cy + lobeOffset * 0.35}
-                    rx={baseRadius * 0.92}
+                    rx={baseRadius * 0.94}
                     ry={baseRadius * 0.8}
                     transform={`rotate(18 ${cx} ${cy})`}
                   />
                   <ellipse
-                    cx={cx + lobeOffset * 0.2}
-                    cy={cy - lobeOffset * 0.8}
+                    cx={cx + lobeOffset * 0.22}
+                    cy={cy - lobeOffset * 0.85}
                     rx={baseRadius * 0.85}
-                    ry={baseRadius * 0.95}
+                    ry={baseRadius * 0.96}
                     transform={`rotate(6 ${cx} ${cy})`}
                   />
+                  <ellipse
+                    cx={cx - lobeOffset * 0.45}
+                    cy={cy + lobeOffset * 0.72}
+                    rx={baseRadius * 0.92}
+                    ry={baseRadius * 0.78}
+                    transform={`rotate(-26 ${cx} ${cy})`}
+                  />
                 </g>
-              )}
+              ) : null}
             </mask>
           </defs>
 

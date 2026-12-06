@@ -122,9 +122,26 @@ export const WindAnimatedImage: React.FC<WindAnimatedImageProps> = ({
     ? 'radial-gradient(ellipse 20% 24% at 37% 43%, rgba(0,0,0,1) 42%, rgba(0,0,0,0) 92%)'
     : undefined;
 
+  // 呼吸起伏微动（消除停留超过 3 秒静帧的“壁纸定格感”）
+  const breathScale = 1 + Math.sin(sec * 1.55) * 0.0065;
+  const breathY = Math.sin(sec * 1.55 - 0.5) * 2.2;
+
+  // 14 颗极淡的漂浮空气纸尘微光点，改善大面积留白质感
+  const airDust = Array.from({ length: 14 }, (_, i) => {
+    const dx = ((i * 197 + travelSec * (28 + (i % 4) * 14)) % (WIDTH + 120)) - 60;
+    const dy =
+      ((i * 139 + 180 + Math.sin(travelSec * 0.8 + i) * 32 - travelSec * (12 + (i % 3) * 6)) %
+        HEIGHT +
+        HEIGHT) %
+      HEIGHT;
+    const r = 1.6 + (i % 3) * 1.1;
+    const alpha = 0.14 + 0.18 * (0.5 + 0.5 * Math.sin(sec * 1.8 + i * 1.1));
+    return { dx, dy, r, alpha, idx: i };
+  });
+
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
-      {/* 纯净原画层（无水波纹扭曲，保持 100% 锐利手书线条） */}
+      {/* 纯净原画层（叠加呼吸起伏微动，保持 100% 锐利手书线条） */}
       <Img
         src={staticFile(activeSrc)}
         style={{
@@ -136,10 +153,8 @@ export const WindAnimatedImage: React.FC<WindAnimatedImageProps> = ({
           mixBlendMode: 'multiply',
           WebkitMaskImage: staticMask,
           maskImage: staticMask,
-          transform:
-            glitchOffsetPx !== 0
-              ? `translate(${glitchOffsetPx}px, 0px)`
-              : undefined,
+          transformOrigin: '50% 62%',
+          transform: `translate(${glitchOffsetPx}px, ${breathY.toFixed(2)}px) scale(${breathScale.toFixed(4)})`,
           display: 'block',
         }}
       />
@@ -158,13 +173,13 @@ export const WindAnimatedImage: React.FC<WindAnimatedImageProps> = ({
             WebkitMaskImage: hairMask,
             maskImage: hairMask,
             transformOrigin: '500px 440px',
-            transform: `translate(${glitchOffsetPx}px, ${swayY.toFixed(2)}px) rotate(${swayAngleDeg.toFixed(3)}deg)`,
+            transform: `translate(${glitchOffsetPx}px, ${(swayY + breathY).toFixed(2)}px) rotate(${swayAngleDeg.toFixed(3)}deg) scale(${breathScale.toFixed(4)})`,
             display: 'block',
           }}
         />
       )}
 
-      {/* 上层 60 fps 动态风迹线与漂浮草叶/星尘粒子 */}
+      {/* 上层 60 fps 动态风迹线、空气纸尘与漂浮草叶/星尘粒子 */}
       <svg
         width={WIDTH}
         height={HEIGHT}
@@ -178,6 +193,16 @@ export const WindAnimatedImage: React.FC<WindAnimatedImageProps> = ({
           pointerEvents: 'none',
         }}
       >
+        {airDust.map((d) => (
+          <circle
+            key={`dust-${d.idx}`}
+            cx={d.dx}
+            cy={d.dy}
+            r={d.r}
+            fill={d.idx % 4 === 0 ? PALETTE.amberGold : PALETTE.charcoal}
+            opacity={d.alpha}
+          />
+        ))}
         <g
           transform={
             particleStyle === 'sparks' ? 'rotate(-14 960 540)' : 'rotate(-4 960 540)'

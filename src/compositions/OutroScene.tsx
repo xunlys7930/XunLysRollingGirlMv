@@ -74,6 +74,7 @@ export const timelineSchema: z.ZodType<TimelineData> = z.object({
       jp: z.string(),
       zh: z.string(),
       layout: z.string().optional(),
+      exitStyle: z.enum(['breeze', 'roll-slope', 'fade-stop']).optional(),
       jpCharTimesSec: z.array(z.number()).optional(),
       zhCharTimesSec: z.array(z.number()).optional(),
     }),
