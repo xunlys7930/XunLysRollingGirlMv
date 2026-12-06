@@ -1,0 +1,32 @@
+{
+  "name": "rolling-girl-pv",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "《Rolling Girl》同人 PV（React / Remotion）",
+  "scripts": {
+    "dev": "remotion studio",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/lib/timeline.test.ts src/lib/motion.test.ts",
+    "render:demo": "remotion render OutroDemo out/outro-demo.mp4",
+    "render:demo:preview": "remotion render OutroDemo out/outro-demo-preview.mp4 --scale=0.5",
+    "render:rough": "remotion render OutroRoughCut out/outro-rough-cut.mp4 --scale=0.5",
+    "still:demo": "remotion still OutroDemo out/outro-demo-still.png --frame=410",
+    "still:roll": "remotion still RollingLoopPreview out/rolling-loop-still.png --frame=120",
+    "render:roll:preview": "remotion render RollingLoopPreview out/rolling-loop-preview.mp4 --scale=0.5",
+    "render:full:preview": "remotion render RollingGirlFull out/rolling-girl-full-preview.mp4 --scale=0.5"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "4.0.548",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.8.0"
+  }
+}

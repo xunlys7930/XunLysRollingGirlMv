@@ -17,6 +17,7 @@ node_modules/
 /assets-local/
 /public/audio/
 /public/assets/
+/public/fonts/
 /public/lyrics/
 /public/data/timeline.json
 /public/data/*.local.json
