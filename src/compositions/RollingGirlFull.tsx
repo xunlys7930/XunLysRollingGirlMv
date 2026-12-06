@@ -649,7 +649,7 @@ export const RollingGirlFull: React.FC<RollingGirlFullProps> = ({
                     width: spriteSize,
                     height: spriteSize,
                     objectFit: 'contain',
-                    mixBlendMode: 'multiply',
+                    mixBlendMode: 'normal',
                     transform: `rotate(${slopeAngleDeg}deg)`,
                     display: 'block',
                   }}

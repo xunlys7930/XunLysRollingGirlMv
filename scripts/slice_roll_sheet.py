@@ -135,6 +135,61 @@ def compute_dark_bbox(
     return mask.getbbox()
 
 
+def make_exterior_transparent(gray: Image.Image) -> Image.Image:
+    """将画布外部白背景转为透明，保留人物闭合轮廓内部为实心暖纸色 (#F2EFE9)，防止透穿背景。"""
+    w, h = gray.size
+    px = gray.load()
+    is_outside = bytearray(w * h)
+    q: deque[tuple[int, int]] = deque()
+
+    def try_seed(sx: int, sy: int) -> None:
+        idx = sy * w + sx
+        if not is_outside[idx] and px[sx, sy] >= 235:
+            is_outside[idx] = 1
+            q.append((sx, sy))
+
+    for x in range(w):
+        try_seed(x, 0)
+        try_seed(x, h - 1)
+    for y in range(h):
+        try_seed(0, y)
+        try_seed(w - 1, y)
+
+    while q:
+        x, y = q.popleft()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx < w and 0 <= ny < h:
+                nidx = ny * w + nx
+                if not is_outside[nidx] and px[nx, ny] >= 235:
+                    is_outside[nidx] = 1
+                    q.append((nx, ny))
+
+    # 人物内部像素 alpha=255，外部 alpha=0；外围边缘浅灰线条保留平滑半透明过渡
+    alpha_bytes = bytearray(w * h)
+    for i in range(w * h):
+        if is_outside[i]:
+            v = px[i % w, i // w]
+            alpha_bytes[i] = 0 if v >= 242 else int((242 - v) * 255 / 40)
+        else:
+            alpha_bytes[i] = 255
+
+    alpha_img = Image.frombytes('L', (w, h), bytes(alpha_bytes))
+    # 轻微平滑外部边缘 1px，避免锯齿
+    alpha_blur = alpha_img.filter(ImageFilter.GaussianBlur(radius=0.6))
+    a_px = alpha_img.load()
+    ab_px = alpha_blur.load()
+    for y in range(h):
+        for x in range(w):
+            if is_outside[y * w + x]:
+                a_px[x, y] = min(255, ab_px[x, y])
+
+    # 将灰度映射到暖纸色底 (#F2EFE9 -> 242, 239, 233)
+    r_ch = gray.point(lambda v: int(round(v * 242 / 255)))
+    g_ch = gray.point(lambda v: int(round(v * 239 / 255)))
+    b_ch = gray.point(lambda v: int(round(v * 233 / 255)))
+    return Image.merge('RGBA', (r_ch, g_ch, b_ch, alpha_img))
+
+
 def find_clean_split_x(
     sheet: Image.Image,
     approx_x: float,
@@ -217,6 +272,11 @@ def main() -> None:
         '--order',
         default='',
         help='可选 1-based 重排索引列表（如 1,2,11,10,3,9,8,7,6,5,4,12）',
+    )
+    parser.add_argument(
+        '--transparent-bg',
+        action='store_true',
+        help='输出外部透明、人物内部实心暖纸色的 RGBA PNG（避免 multiply 透穿背景）',
     )
     args = parser.parse_args()
 
@@ -324,7 +384,10 @@ def main() -> None:
 
         canvas.paste(resized, (ox, oy))
         out_path = out_dir / f'frame_{idx:02d}.png'
-        canvas.convert('RGB').save(out_path, format='PNG')
+        if args.transparent_bg:
+            make_exterior_transparent(canvas).save(out_path, format='PNG')
+        else:
+            canvas.convert('RGB').save(out_path, format='PNG')
         print(f'已输出: {out_path} <- 原格 {src_idx:02d} ({args.size}x{args.size}, oy={oy}, nh={nh})')
 
 

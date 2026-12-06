@@ -201,7 +201,7 @@ export const RollingGirlSprite: React.FC<RollingGirlSpriteProps> = ({
             width: size,
             height: size,
             objectFit: 'contain',
-            mixBlendMode: 'multiply',
+            mixBlendMode: 'normal',
             opacity,
             transform,
             display: 'block',
