@@ -198,15 +198,18 @@ export const IntroHilltopScene: React.FC<IntroHilltopSceneProps> = ({
         </svg>
       )}
 
-      {/* 鼓点进场后的轻柔边缘呼吸暗角 */}
+      {/* 鼓点进场后的轻柔边缘呼吸暗角（扩展至安全边距，避免镜头旋转时露出边缘接缝） */}
       {vignetteOpacity > 0 && (
         <div
           style={{
             position: 'absolute',
-            inset: 0,
+            left: -420,
+            top: -320,
+            width: 2760,
+            height: 1720,
             opacity: vignetteOpacity,
             background:
-              'radial-gradient(ellipse at 32% 45%, rgba(20,20,20,0) 48%, rgba(20,20,20,0.85) 100%)',
+              'radial-gradient(ellipse at 36% 46%, rgba(20,20,20,0) 42%, rgba(20,20,20,0.85) 100%)',
             pointerEvents: 'none',
           }}
         />
