@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useMemo } from 'react';
 import { PALETTE } from '../theme/palette';
 
 export interface PaperTextureProps {
@@ -15,8 +15,12 @@ export const PaperTexture: React.FC<PaperTextureProps> = ({
   grainOpacity = 0.055,
   vignetteOpacity = 0.08,
 }) => {
-  const rawId = useId();
-  const filterId = `paper-grain-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  // 将 SVG 噪点滤镜封装为 256×256 的 Data URI 静态纹理块并平铺，
+  // 避免每帧对 2760×1720 大画布重算 feTurbulence，同时保持完全一致的纸纹质感
+  const grainDataUri = useMemo(() => {
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256' viewBox='0 0 256 256'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' seed='${seed}' result='n'/><feColorMatrix type='matrix' values='0 0 0 0 0.25 0 0 0 0 0.22 0 0 0 0 0.18 0 0 0 0.9 0' in='n'/></filter><rect width='256' height='256' filter='url(#g)'/></svg>`;
+    return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+  }, [seed]);
 
   return (
     <div
@@ -30,36 +34,16 @@ export const PaperTexture: React.FC<PaperTextureProps> = ({
         pointerEvents: 'none',
       }}
     >
-      <svg
-        width="2760"
-        height="1720"
-        viewBox="0 0 2760 1720"
+      <div
         style={{
           position: 'absolute',
           inset: 0,
-          width: '100%',
-          height: '100%',
+          backgroundImage: grainDataUri,
+          backgroundRepeat: 'repeat',
+          backgroundSize: '256px 256px',
           opacity: grainOpacity,
         }}
-      >
-        <defs>
-          <filter id={filterId} x="0%" y="0%" width="100%" height="100%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.72"
-              numOctaves={3}
-              seed={seed}
-              result="noise"
-            />
-            <feColorMatrix
-              type="matrix"
-              values="0 0 0 0 0.25  0 0 0 0 0.22  0 0 0 0 0.18  0 0 0 0.9 0"
-              in="noise"
-            />
-          </filter>
-        </defs>
-        <rect width="2760" height="1720" filter={`url(#${filterId})`} />
-      </svg>
+      />
 
       <div
         style={{
