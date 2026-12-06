@@ -28,6 +28,8 @@ export interface WindAnimatedImageProps {
   windIntensity?: number;
   /** 鼓点强拍脉冲 0–1，瞬间提亮风迹线 */
   beatPulse?: number;
+  /** 单张原画模式下开启极克制的局部发尾 60fps 柔动（零五官变形、零切帧跳动） */
+  subtleHairSway?: boolean;
   /** 漂浮粒子风格：悬崖草叶或特写星尘 */
   particleStyle?: 'leaves' | 'sparks';
   particleCount?: number;
@@ -52,6 +54,7 @@ export const WindAnimatedImage: React.FC<WindAnimatedImageProps> = ({
   windTravelSec,
   windIntensity = 1,
   beatPulse = 0,
+  subtleHairSway = false,
   particleStyle = 'leaves',
   particleCount = 12,
   streakIntensity = 0.45,
@@ -105,16 +108,34 @@ export const WindAnimatedImage: React.FC<WindAnimatedImageProps> = ({
     return { x, y, rot, scale, idx: i };
   });
 
+  const useSubtleSway = subtleHairSway && !hasMultiFrames;
+  const swayAngleDeg = useSubtleSway
+    ? Math.sin(travelSec * 1.45) * 0.85
+    : 0;
+  const swayY = useSubtleSway
+    ? Math.cos(travelSec * 1.15) * 2.2
+    : 0;
+  const staticMask = useSubtleSway
+    ? 'radial-gradient(ellipse 20% 24% at 37% 43%, rgba(0,0,0,0) 42%, rgba(0,0,0,1) 92%)'
+    : undefined;
+  const hairMask = useSubtleSway
+    ? 'radial-gradient(ellipse 20% 24% at 37% 43%, rgba(0,0,0,1) 42%, rgba(0,0,0,0) 92%)'
+    : undefined;
+
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
       {/* 纯净原画层（无水波纹扭曲，保持 100% 锐利手书线条） */}
       <Img
         src={staticFile(activeSrc)}
         style={{
+          position: 'absolute',
+          inset: 0,
           width: WIDTH,
           height: HEIGHT,
           objectFit: 'cover',
           mixBlendMode: 'multiply',
+          WebkitMaskImage: staticMask,
+          maskImage: staticMask,
           transform:
             glitchOffsetPx !== 0
               ? `translate(${glitchOffsetPx}px, 0px)`
@@ -122,6 +143,26 @@ export const WindAnimatedImage: React.FC<WindAnimatedImageProps> = ({
           display: 'block',
         }}
       />
+
+      {/* 可选的局部悬空发尾柔动层（互补遮罩，零重影、五官与身体 100% 纹丝不动） */}
+      {useSubtleSway && (
+        <Img
+          src={staticFile(activeSrc)}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: WIDTH,
+            height: HEIGHT,
+            objectFit: 'cover',
+            mixBlendMode: 'multiply',
+            WebkitMaskImage: hairMask,
+            maskImage: hairMask,
+            transformOrigin: '500px 440px',
+            transform: `translate(${glitchOffsetPx}px, ${swayY.toFixed(2)}px) rotate(${swayAngleDeg.toFixed(3)}deg)`,
+            display: 'block',
+          }}
+        />
+      )}
 
       {/* 上层 60 fps 动态风迹线与漂浮草叶/星尘粒子 */}
       <svg

@@ -542,19 +542,15 @@ export const RollingGirlFull: React.FC<RollingGirlFullProps> = ({
           ) : inVerse1Gaze && verse1GazeSrc ? (
             <WindAnimatedImage
               src={verse1GazeSrc}
-              framePaths={verse1GazeFramePaths}
               frame={frame}
               fps={fps}
-              rhythmMode="gust"
-              cycleFps={5}
-              pingPong={true}
-              restingFloorIndex={0}
+              subtleHairSway={true}
               windTravelSec={introWindTravelSec}
-              windIntensity={1.35}
+              windIntensity={1.15}
               beatPulse={beatPulse}
               particleStyle="leaves"
-              particleCount={10}
-              streakIntensity={0.32}
+              particleCount={8}
+              streakIntensity={0.22}
               glitchOffsetPx={glitchOffsetPx}
             />
           ) : (
