@@ -351,14 +351,22 @@ export const RollingGirlFull: React.FC<RollingGirlFullProps> = ({
   const loopPoseCount = activeRollPaths?.length ?? 8;
   const cyclesPerSec = 1.625;
   const baseStepsPerSec = cyclesPerSec * loopPoseCount;
+  // 减速至 177.8s 保持最低 25% 转速，避免 174–175.8s 最后几帧卡成幻灯片
   const integratedRollStep = integrateDeceleratedDistance(
     sec,
     ROLL_START_SEC,
     DECEL_START_SEC,
-    ROLL_LAND_SEC,
+    177.8,
     baseStepsPerSec,
-    0,
+    baseStepsPerSec * 0.25,
   );
+  // 175.45s–175.90s 平滑交叉溶解衔接 decel_stop.png
+  const decelStopOpacity = decelStopSrc
+    ? clamp01((sec - (ROLL_LAND_SEC - 0.4)) / 0.45)
+    : sec >= ROLL_LAND_SEC
+      ? 1
+      : 0;
+  const rollingLayerOpacity = decelStopSrc ? 1 - decelStopOpacity : 1;
 
   // 5. 角色坡面贴合定位 + 中后段狼狈颠簸弹跳与失控微晃
   const slopeAngleDeg = 16;
@@ -592,17 +600,19 @@ export const RollingGirlFull: React.FC<RollingGirlFullProps> = ({
               />
             )}
 
-            {/* 问答特写或减速停下专属正比图时隐藏斜坡与电线杆 */}
+            {/* 问答特写或减速停下专属正比图淡入完成时隐藏斜坡与电线杆 */}
             {!(inQuestionWindow && activeQuestionSrc) &&
-              !(sec >= ROLL_LAND_SEC && decelStopSrc) && (
-                <InfiniteSlope
-                  progressPx={slopeProgressPx}
-                  slopeAngleDeg={slopeAngleDeg}
-                  mode={sec < CHORUS_STRIP_SEC ? 'bw-solid' : 'lineart-only'}
-                  intensity={sec >= DECEL_START_SEC ? 0.35 : 0.85}
-                  sec={sec}
-                  beatPulse={beatPulse}
-                />
+              !(decelStopSrc && decelStopOpacity >= 0.99) && (
+                <div style={{ opacity: decelStopSrc ? 1 - decelStopOpacity : 1 }}>
+                  <InfiniteSlope
+                    progressPx={slopeProgressPx}
+                    slopeAngleDeg={slopeAngleDeg}
+                    mode={sec < CHORUS_STRIP_SEC ? 'bw-solid' : 'lineart-only'}
+                    intensity={sec >= DECEL_START_SEC ? 0.35 : 0.85}
+                    sec={sec}
+                    beatPulse={beatPulse}
+                  />
+                </div>
               )}
 
             {/* 问答风动情绪特写插帧 */}
@@ -620,84 +630,96 @@ export const RollingGirlFull: React.FC<RollingGirlFullProps> = ({
                 particleCount={6}
                 streakIntensity={0.18}
               />
-            ) : sec >= ROLL_LAND_SEC && decelStopSrc ? (
-              <Img
-                src={staticFile(decelStopSrc)}
-                style={{
-                  width: 1920,
-                  height: 1080,
-                  objectFit: 'cover',
-                  mixBlendMode: 'multiply',
-                  display: 'block',
-                }}
-              />
-            ) : sec >= ROLL_LAND_SEC &&
-              rollOutroPaths &&
-              rollOutroPaths.length > 0 ? (
-              <div
-                style={{
-                  position: 'absolute',
-                  left: spriteLeft,
-                  top: spriteTop,
-                  width: spriteSize,
-                  height: spriteSize,
-                }}
-              >
-                <Img
-                  src={staticFile(rollOutroPaths[landingFrameIdx])}
-                  style={{
-                    width: spriteSize,
-                    height: spriteSize,
-                    objectFit: 'contain',
-                    mixBlendMode: 'normal',
-                    transform: `rotate(${slopeAngleDeg}deg)`,
-                    display: 'block',
-                  }}
-                />
-              </div>
             ) : (
               <>
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: spriteLeft,
-                    top: spriteTop,
-                  }}
-                >
-                  <RollingGirlSprite
-                    frame={frame}
-                    fps={fps}
-                    rollFps={12}
-                    cyclesPerSec={cyclesPerSec}
-                    introSpritePaths={rollIntroPaths}
-                    spritePaths={activeRollPaths}
-                    mode={sec < CHORUS_STRIP_SEC ? 'bw-solid' : 'lineart-only'}
-                    showAfterimage={sec < DECEL_START_SEC}
-                    afterimageCount={slopeStageInfo.stage === 4 ? 2 : 1}
-                    showFrameIndex={false}
-                    slopeAngleDeg={slopeAngleDeg + wildWobbleDeg}
-                    externalStep={integratedRollStep}
-                    size={spriteSize}
-                  />
-                </div>
+                {rollingLayerOpacity > 0.01 && (
+                  sec >= ROLL_LAND_SEC &&
+                  !decelStopSrc &&
+                  rollOutroPaths &&
+                  rollOutroPaths.length > 0 ? (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: spriteLeft,
+                        top: spriteTop,
+                        width: spriteSize,
+                        height: spriteSize,
+                      }}
+                    >
+                      <Img
+                        src={staticFile(rollOutroPaths[landingFrameIdx])}
+                        style={{
+                          width: spriteSize,
+                          height: spriteSize,
+                          objectFit: 'contain',
+                          mixBlendMode: 'normal',
+                          transform: `rotate(${slopeAngleDeg}deg)`,
+                          display: 'block',
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div style={{ opacity: rollingLayerOpacity }}>
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: spriteLeft,
+                          top: spriteTop,
+                        }}
+                      >
+                        <RollingGirlSprite
+                          frame={frame}
+                          fps={fps}
+                          rollFps={12}
+                          cyclesPerSec={cyclesPerSec}
+                          introSpritePaths={rollIntroPaths}
+                          spritePaths={activeRollPaths}
+                          mode={sec < CHORUS_STRIP_SEC ? 'bw-solid' : 'lineart-only'}
+                          showAfterimage={sec < DECEL_START_SEC}
+                          afterimageCount={slopeStageInfo.stage === 4 ? 2 : 1}
+                          showFrameIndex={false}
+                          slopeAngleDeg={slopeAngleDeg + wildWobbleDeg}
+                          externalStep={integratedRollStep}
+                          size={spriteSize}
+                        />
+                      </div>
 
-                {/* 磕坡尘埃微粒 */}
-                {dustParticles.map((d) => (
-                  <div
-                    key={d.idx}
+                      {/* 磕坡尘埃微粒 */}
+                      {dustParticles.map((d) => (
+                        <div
+                          key={d.idx}
+                          style={{
+                            position: 'absolute',
+                            left: d.px - d.r,
+                            top: d.py - d.r,
+                            width: d.r * 2,
+                            height: d.r * 2,
+                            borderRadius: '50%',
+                            backgroundColor: PALETTE.charcoal,
+                            opacity: d.opacity,
+                            pointerEvents: 'none',
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )
+                )}
+
+                {decelStopSrc && decelStopOpacity > 0.01 && (
+                  <Img
+                    src={staticFile(decelStopSrc)}
                     style={{
                       position: 'absolute',
-                      left: d.px - d.r,
-                      top: d.py - d.r,
-                      width: d.r * 2,
-                      height: d.r * 2,
-                      borderRadius: '50%',
-                      backgroundColor: PALETTE.charcoal,
-                      opacity: d.opacity,
-                      pointerEvents: 'none',
+                      inset: 0,
+                      width: 1920,
+                      height: 1080,
+                      objectFit: 'cover',
+                      mixBlendMode: 'multiply',
+                      opacity: decelStopOpacity,
+                      display: 'block',
                     }}
                   />
-                ))}
+                )}
               </>
             )}
           </AbsoluteFill>

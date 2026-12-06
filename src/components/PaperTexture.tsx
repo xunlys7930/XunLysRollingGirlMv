@@ -1,5 +1,4 @@
 import React, { useId } from 'react';
-import { AbsoluteFill } from 'remotion';
 import { PALETTE } from '../theme/palette';
 
 export interface PaperTextureProps {
@@ -20,16 +19,21 @@ export const PaperTexture: React.FC<PaperTextureProps> = ({
   const filterId = `paper-grain-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   return (
-    <AbsoluteFill
+    <div
       style={{
+        position: 'absolute',
+        left: -420,
+        top: -320,
+        width: 2760,
+        height: 1720,
         backgroundColor: PALETTE.paper,
         pointerEvents: 'none',
       }}
     >
       <svg
-        width="1920"
-        height="1080"
-        viewBox="0 0 1920 1080"
+        width="2760"
+        height="1720"
+        viewBox="0 0 2760 1720"
         style={{
           position: 'absolute',
           inset: 0,
@@ -54,16 +58,16 @@ export const PaperTexture: React.FC<PaperTextureProps> = ({
             />
           </filter>
         </defs>
-        <rect width="1920" height="1080" filter={`url(#${filterId})`} />
+        <rect width="2760" height="1720" filter={`url(#${filterId})`} />
       </svg>
 
       <div
         style={{
           position: 'absolute',
           inset: 0,
-          background: `radial-gradient(ellipse at center, rgba(20,20,20,0) 62%, rgba(20,20,20,${vignetteOpacity}) 100%)`,
+          background: `radial-gradient(ellipse at center, rgba(20,20,20,0) 56%, rgba(20,20,20,${vignetteOpacity}) 100%)`,
         }}
       />
-    </AbsoluteFill>
+    </div>
   );
 };
