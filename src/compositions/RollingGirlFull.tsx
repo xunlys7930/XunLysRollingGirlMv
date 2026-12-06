@@ -96,7 +96,7 @@ const SCENE_TRANSITIONS: SceneTransitionItem[] = [
   { timeSec: 92.0, durationSec: 0.36, style: 'slope-wipe', angleDeg: 16 },
   { timeSec: 157.65, durationSec: 0.36, style: 'slope-wipe', angleDeg: 16 },
   { timeSec: 161.0, durationSec: 0.36, style: 'slope-wipe', angleDeg: 16 },
-  { timeSec: 177.15, durationSec: 0.75, style: 'soft-dissolve', angleDeg: 0 },
+  { timeSec: 177.55, durationSec: 0.55, style: 'soft-dissolve', angleDeg: 0 },
 ];
 
 export const RollingGirlFull: React.FC<RollingGirlFullProps> = ({
@@ -141,8 +141,9 @@ export const RollingGirlFull: React.FC<RollingGirlFullProps> = ({
   const ROLL_START_SEC = 59.1;
   const CHORUS_STRIP_SEC = 108.35;
   const DECEL_START_SEC = 167.2;
-  const ROLL_LAND_SEC = 176.1;
-  const OUTRO_SEC = 177.15;
+  const ROLL_LAND_SEC = 175.85;
+  const OUTRO_SEC = 177.55;
+  const HAND_REACH_END_SEC = 178.45;
 
   // 1. 重音响应：短促反色（0.12s）、冲击微震（0.28s）、失稳错位（0.35s）
   let invertActive = false;
@@ -412,13 +413,15 @@ export const RollingGirlFull: React.FC<RollingGirlFullProps> = ({
         })
       : [];
 
-  // 6. 远处碰不到的星光预埋（108.35s 出现微弱柔光，158.65s 第二次问答后略增强）
+  // 6. 远处碰不到的星光预埋（收小在右上角 24% 范围内，且停下前收淡归零，留待触碰再铺开）
+  const preStopFade =
+    sec >= 172.0 ? clamp01(1 - (sec - 172.0) / 3.6) : 1;
   const distantGlowOpacity =
-    sec < CHORUS_STRIP_SEC
+    (sec < CHORUS_STRIP_SEC
       ? 0
       : sec < 158.65
-        ? clamp01((sec - CHORUS_STRIP_SEC) / 2.0) * 0.22
-        : 0.22 + clamp01((sec - 158.65) / 1.5) * 0.2;
+        ? clamp01((sec - CHORUS_STRIP_SEC) / 2.0) * 0.14
+        : 0.14 + clamp01((sec - 158.65) / 1.5) * 0.12) * preStopFade;
 
   // 7. 尾声分部位染色参数
   const colorSteps: ColorStepEvent[] = getEventsByType(timeline, 'colorStep')
@@ -583,7 +586,7 @@ export const RollingGirlFull: React.FC<RollingGirlFullProps> = ({
                   position: 'absolute',
                   inset: 0,
                   opacity: distantGlowOpacity,
-                  background: `radial-gradient(circle at 78% 26%, ${PALETTE.amberGold} 0%, ${PALETTE.teal} 18%, rgba(242,239,233,0) 52%)`,
+                  background: `radial-gradient(circle at 88% 18%, ${PALETTE.amberGold} 0%, ${PALETTE.teal} 10%, rgba(242,239,233,0) 24%)`,
                   pointerEvents: 'none',
                 }}
               />
@@ -726,15 +729,69 @@ export const RollingGirlFull: React.FC<RollingGirlFullProps> = ({
             }
             lineartLayer={
               usingCustomClimax ? (
-                <Img
-                  src={staticFile(climaxLineartSrc!)}
-                  style={{
-                    width: 1920,
-                    height: 1080,
-                    objectFit: 'cover',
-                    display: 'block',
-                  }}
-                />
+                sec < HAND_REACH_END_SEC ? (
+                  (() => {
+                    const reachT = clamp01(
+                      (sec - OUTRO_SEC) /
+                        Math.max(0.1, HAND_REACH_END_SEC - OUTRO_SEC),
+                    );
+                    const reachEase = 1 - Math.pow(1 - reachT, 2.4);
+                    const handDx = (1 - reachEase) * 260;
+                    const handDy = (1 - reachEase) * -140;
+                    const handOpacity = clamp01(reachT * 2.2);
+                    // 用严格互补的 L 型 clipPath 切出右上角画外之手，零重叠残影、零草坡错位
+                    const girlClipPath =
+                      'polygon(0% 0%, 72.2% 0%, 72.2% 48%, 100% 48%, 100% 100%, 0% 100%)';
+                    const handClipPath =
+                      'polygon(72.2% 0%, 100% 0%, 100% 48%, 72.2% 48%)';
+                    return (
+                      <div
+                        style={{
+                          position: 'relative',
+                          width: 1920,
+                          height: 1080,
+                        }}
+                      >
+                        <Img
+                          src={staticFile(climaxLineartSrc!)}
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            width: 1920,
+                            height: 1080,
+                            objectFit: 'cover',
+                            clipPath: girlClipPath,
+                            display: 'block',
+                          }}
+                        />
+                        <Img
+                          src={staticFile(climaxLineartSrc!)}
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            width: 1920,
+                            height: 1080,
+                            objectFit: 'cover',
+                            clipPath: handClipPath,
+                            opacity: handOpacity,
+                            transform: `translate(${handDx.toFixed(1)}px, ${handDy.toFixed(1)}px)`,
+                            display: 'block',
+                          }}
+                        />
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <Img
+                    src={staticFile(climaxLineartSrc!)}
+                    style={{
+                      width: 1920,
+                      height: 1080,
+                      objectFit: 'cover',
+                      display: 'block',
+                    }}
+                  />
+                )
               ) : (
                 <OutroPlaceholderLineart
                   settleProgress={1}
